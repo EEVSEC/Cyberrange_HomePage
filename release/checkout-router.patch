@@ -1,0 +1,36 @@
+diff --git a/router/index.js b/router/index.js
+--- a/router/index.js
++++ b/router/index.js
+@@ -98,2 +98,16 @@
+ };
++var CHECKOUT_PATH = PREFIX + "/checkout";
++var CHECKOUT_CSP = [
++  "default-src 'self'",
++  "base-uri 'none'",
++  "object-src 'none'",
++  "form-action 'none'",
++  "script-src 'self' https://checkout.razorpay.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
++  "frame-src https://api.razorpay.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
++  "connect-src 'self' https://cyberrange.eevsec.com https://api.razorpay.com https://www.google.com/recaptcha/",
++  "img-src 'self' data:",
++  "style-src 'self' 'unsafe-inline'",
++  "font-src 'self'",
++  "frame-ancestors 'none'",
++].join("; ");
+ var index_default = {
+@@ -107,2 +121,6 @@
+     const url = new URL(request.url);
++    if ([CHECKOUT_PATH + ".html", CHECKOUT_PATH + "/"].includes(url.pathname)) {
++      url.pathname = CHECKOUT_PATH;
++      return new Response(null, { status: 301, headers: { location: url.href } });
++    }
+     if (Object.hasOwn(redirects, url.pathname)) {
+@@ -139,2 +157,8 @@
+     }
++    if (url.pathname === CHECKOUT_PATH) {
++      headers.set("content-security-policy", CHECKOUT_CSP);
++      headers.set("referrer-policy", "no-referrer");
++      headers.set("cache-control", "no-store");
++      headers.set("x-robots-tag", "noindex, follow");
++    }
+     return new Response(body, { status: upstream.status, statusText: upstream.statusText, headers });
