@@ -12,46 +12,42 @@
   <link rel="stylesheet" href="css/tokens.css?v=110">
   <link rel="stylesheet" href="css/styles.css?v=170">
   <link rel="stylesheet" href="css/brand.css?v=55">
-  <link rel="stylesheet" href="css/checkout.css?v=15">
+  <link rel="stylesheet" href="css/checkout.css?v=16">
   <script src="js/recaptcha.js?v=3" defer></script>
-  <script src="js/silk.js?v=1" defer></script>
   <script src="js/checkout-countries.js?v=1" defer></script>
   <script src="js/libphonenumber-max-1.13.17.js" integrity="sha384-CHTtNE9dSqnKY+lCCt5T9PDv1caVzixhhYv2YNyXFpWQIgAFhIokqkDCStCk5pHy" defer></script>
   <script src="js/checkout-phone-examples.js?v=1" defer></script>
   <script src="js/checkout-phone.js?v=1" defer></script>
-  <script src="js/checkout.js?v=15" defer></script>
+  <script src="js/checkout.js?v=17" defer></script>
 </head>
 <body class="cr-checkout" data-checkout-enabled="false">
   <a class="skip-link" href="#main">Skip to content</a>
-  <aside class="checkout-art" aria-label="CyberRange">
-    <img class="checkout-art__image" src="media/checkout-arena.webp" width="1122" height="1402" alt="" fetchpriority="high">
+  <header class="checkout-header">
     <a class="brand-signature" href="./" aria-label="EEVSEC CyberRange home">
       <img class="brand-signature__icon" src="brand/eevsec-icon-512.png" alt="" width="38" height="38">
       <span class="brand-signature__name">EEVSEC</span>
       <span class="brand-signature__separator" aria-hidden="true">/</span>
       <span class="brand-signature__product"><img src="brand/cyberrange-wordmark.webp" alt="" width="1600" height="560"></span>
     </a>
-    <p class="checkout-art__line">Attack. Defend. <em>Repeat.</em></p>
-  </aside>
+    <a class="checkout-link checkout-back" href="pricing"><span aria-hidden="true">←</span> <span class="checkout-back__prefix">Back to </span>pricing</a>
+  </header>
   <main id="main" class="checkout-main">
-    <div class="field" aria-hidden="true"></div>
-    <a class="checkout-link" href="pricing"><span aria-hidden="true">←</span> Back to pricing</a>
     <div class="checkout-content">
       <noscript><p>Enable JavaScript to continue with checkout.</p></noscript>
       <nav class="checkout-steps" aria-label="Checkout progress">
         <ol>
-          <li id="checkout-step-account" aria-current="step">Account</li>
-          <li id="checkout-step-payment">Payment</li>
+          <li id="checkout-step-account" aria-current="step"><span class="checkout-step-marker" aria-hidden="true"></span>Account</li>
+          <li id="checkout-step-payment"><span class="checkout-step-marker" aria-hidden="true"></span>Payment</li>
         </ol>
       </nav>
 
       <section id="account-step" class="checkout-panel" aria-labelledby="account-title">
-        <h1 id="account-title" class="checkout-title" tabindex="-1">Create your account</h1>
-        <p id="account-intro" hidden>Use your existing CyberRange account to continue to payment.</p>
-        <div class="checkout-account-actions" aria-label="Account action">
-          <button type="button" id="choose-signup" aria-pressed="true" disabled>Create account</button>
-          <button type="button" id="choose-login" aria-pressed="false" disabled>Sign in</button>
+        <h1 id="account-title" class="checkout-title" tabindex="-1"><span id="signup-title">Create your <em>account</em></span><span id="login-title" hidden>Welcome <em>back</em></span></h1>
+        <div class="checkout-account-actions">
+          <p id="signup-switch">Already a member? <button type="button" id="choose-login" disabled>Sign in</button></p>
+          <p id="login-switch" hidden>New to CyberRange? <button type="button" id="choose-signup" disabled>Create account</button></p>
         </div>
+        <p id="account-estimate" class="checkout-plan" hidden></p>
         <form id="account-form" method="post">
           <fieldset id="account-fields" disabled>
             <label id="full-name-row" for="account-full-name">Full name
@@ -136,8 +132,12 @@
       </section>
 
       <section id="payment-step" class="checkout-panel" aria-labelledby="payment-title" hidden>
-        <h1 id="payment-title" class="checkout-title" tabindex="-1">Payment</h1>
-        <p>Review your CyberRange Individual membership before continuing.</p>
+        <h1 id="payment-title" class="checkout-title" tabindex="-1">Review <em>payment</em></h1>
+        <p class="checkout-plan">CyberRange Individual · Monthly</p>
+        <fieldset id="method-fields">
+          <legend>Payment method</legend>
+          <div id="payment-methods" class="checkout-methods"></div>
+        </fieldset>
         <form id="coupon-form" method="post">
           <fieldset id="coupon-fields">
             <label for="coupon">Coupon code <span>(optional)</span></label>
@@ -147,14 +147,12 @@
             </div>
           </fieldset>
         </form>
-        <fieldset id="method-fields">
-          <legend>Payment method</legend>
-          <div id="payment-methods" class="checkout-methods"></div>
-        </fieldset>
         <dl id="payment-summary" class="checkout-summary" aria-live="polite" hidden>
           <div><dt>Membership</dt><dd id="payment-base"></dd></div>
-          <div id="payment-gst-row" hidden><dt>GST</dt><dd id="payment-gst"></dd></div>
-          <div class="checkout-total"><dt>Amount due today</dt><dd id="payment-total"></dd></div>
+          <div id="payment-gst-row" hidden><dt id="payment-tax-label">GST</dt><dd id="payment-gst"></dd></div>
+          <div id="payment-cgst-row" hidden><dt>CGST</dt><dd id="payment-cgst"></dd></div>
+          <div id="payment-sgst-row" hidden><dt>SGST</dt><dd id="payment-sgst"></dd></div>
+          <div class="checkout-total"><dt id="payment-total-label">Amount due today</dt><dd id="payment-total"></dd></div>
         </dl>
         <p id="payment-renewal" class="checkout-renewal" aria-live="polite"></p>
         <p id="payment-status" class="checkout-feedback" role="status"></p>
@@ -165,13 +163,21 @@
       </section>
 
       <section id="complete-step" class="checkout-panel" aria-labelledby="complete-title" hidden>
-        <h1 id="complete-title" class="checkout-title" tabindex="-1">Payment confirmed</h1>
+        <svg class="checkout-success" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <circle cx="24" cy="24" r="22.5"/>
+          <path d="m14 24 7 7 13-14"/>
+        </svg>
+        <h1 id="complete-title" class="checkout-title" tabindex="-1">Payment <em>confirmed</em></h1>
         <p id="complete-message">Your CyberRange account is active.</p>
         <a id="enter-arena" class="btn btn--primary checkout-primary" href="https://cyberrange.eevsec.com/">Open CyberRange</a>
       </section>
 
       <p class="checkout-help">Need help? <a href="mailto:hi@eevsec.com">hi@eevsec.com</a></p>
     </div>
+    <figure class="checkout-art" aria-hidden="true">
+      <img class="checkout-art__image" src="media/checkout-membership-pass.webp" width="1440" height="960" alt="" decoding="async">
+      <figcaption class="checkout-art__line">Attack. Defend. <em>Repeat.</em></figcaption>
+    </figure>
   </main>
 </body>
 </html>

@@ -7,7 +7,7 @@
     byId('account-title').textContent = 'Checkout is currently unavailable';
     byId('account-status').textContent = 'You can request access to CyberRange while checkout is being prepared.';
     byId('account-form').hidden = true;
-    byId('choose-signup').parentElement.hidden = true;
+    document.querySelector('.checkout-account-actions').hidden = true;
     byId('request-access').hidden = false;
     return;
   }
@@ -31,7 +31,7 @@
   const resumeCheckout = byId('resume-checkout');
   const expiredSession = 'Your checkout session expired. Sign in again to continue.';
   const methods = byId('payment-methods');
-  const methodNames = { card: 'Credit or debit card', upi: 'UPI AutoPay' };
+  const methodNames = { card: 'Credit or debit card', upi: 'UPI AutoPay', emandate: 'Bank eMandate' };
   const countries = window.crCheckoutCountries || {};
   const indiaStates = {
     '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh',
@@ -49,6 +49,7 @@
   let standardQuote;
   let quote;
   let checkoutToken;
+  let checkoutBilling;
   let quotedCode = '';
   let paymentBusy = false;
   let quoteBusy = false;
@@ -60,7 +61,11 @@
   for (const [code, [name]] of countriesByName) {
     fields.country.add(new Option(name, code));
   }
-  fields.country.addEventListener('change', updateBillingState);
+  fields.country.addEventListener('change', () => {
+    updateBillingState();
+    byId('account-estimate').hidden = true;
+  });
+  fields.billing_state.addEventListener('change', () => { byId('account-estimate').hidden = true; });
 
   function updateBillingState() {
     const country = fields.country.value;
@@ -72,7 +77,7 @@
     byId('billing-state-row').hidden = !hasRegions;
     byId('billing-state-label').textContent = india ? 'State or union territory' : 'State, province or region';
     fields.billing_state.disabled = !hasRegions;
-    fields.billing_state.required = hasRegions;
+    fields.billing_state.required = india;
     fields.billing_state.replaceChildren(
       new Option(india ? 'Select your state or territory' : 'Select your region', ''),
       ...[...regions].sort(([a], [b]) => a.localeCompare(b)).map(([name, code]) => new Option(name, code)),
@@ -155,6 +160,7 @@
     } catch {
       throw new Error('Checkout could not connect. Please try again.');
     }
+    const data = await response.json().catch(() => null);
     if (!response.ok) {
       const messages = {
         401: path === 'login' ? 'Incorrect email or password.' : expiredSession,
@@ -162,9 +168,10 @@
         429: 'Too many attempts. Wait a moment and try again.',
         503: 'Checkout is currently unavailable. Contact hi@eevsec.com for help.',
       };
-      throw Object.assign(new Error(messages[response.status] || 'Checkout could not continue. Check your details or try again.'), { status: response.status });
+      throw Object.assign(new Error(messages[response.status] || 'Checkout could not continue. Check your details or try again.'), {
+        status: response.status, code: data?.error || data?.status,
+      });
     }
-    const data = await response.json().catch(() => null);
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Checkout returned an unexpected response.');
     return data;
   }
@@ -173,42 +180,60 @@
     return Number.isSafeInteger(value) && value >= 0;
   }
 
-  function renewalMatches(data, amount, currency) {
-    if (data.renewal_total_minor != null) return data.renewal_total_minor === amount;
-    return data.renewal_total === amount || data.renewal_total === money(amount, currency);
+  function displayAmount(value) {
+    return typeof value === 'string' && value.trim().length > 0;
   }
 
-  async function getQuote(code = '', method = '') {
-    const params = new URLSearchParams();
+  async function getQuote(code = '', method = '', billing = checkoutBilling) {
+    const params = new URLSearchParams(billing);
     if (code) params.set('code', code);
     if (method) params.set('payment_method', method);
     const data = await request('quote' + (params.size ? '?' + params : ''), { token: checkoutToken });
     const { base_minor: taxable, tax_minor: gst, total_minor: total } = data;
     const available = Array.isArray(data.payment_methods)
       ? data.payment_methods.filter(value => Object.hasOwn(methodNames, value) &&
-        (value !== 'upi' || data.region === 'IN'))
+        (value === 'card' || data.region === 'IN'))
       : [];
     if (!['INR', 'USD'].includes(data.currency) || !['IN', 'INTL'].includes(data.region) ||
         (data.region === 'IN') !== (data.currency === 'INR') ||
-        ![taxable, gst, total].every(minorAmount) ||
+        ![taxable, gst, total].every(minorAmount) || !displayAmount(data.total) ||
         total <= 0 || taxable + gst !== total || (data.region === 'INTL' && gst !== 0) ||
         !available.length || (method && !available.includes(method))) {
       throw new Error('Checkout could not verify the total or payment method.');
     }
-    if (checkoutToken && data.provisional === true) {
-      throw new Error('Checkout could not confirm your billing details. Please sign in again or contact hi@eevsec.com.');
+    return { ...data, payment_methods: available };
+  }
+
+  function quoteBilling(countryCode, billingState) {
+    const country = countries[countryCode]?.[0];
+    if (!country) return undefined;
+    const billing = { region: countryCode === 'IN' ? 'IN' : 'INTL', country };
+    if (billingState) billing.billing_state = billingState;
+    return billing;
+  }
+
+  async function initialBilling() {
+    try {
+      const response = await fetch('/cdn-cgi/trace', {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(2500),
+      });
+      if (response.ok && response.headers.get('content-type')?.startsWith('text/plain')) {
+        return quoteBilling(/^loc=([A-Z]{2})\r?$/m.exec(await response.text())?.[1]);
+      }
+    } catch {
+      // The billing API supplies its default quote when the location is unavailable.
     }
-    return { ...data, taxable, gst, total, payment_methods: available };
+    return undefined;
   }
 
   function switchAccount(nextMode) {
     mode = nextMode;
     const signup = mode === 'signup';
-    byId('choose-signup').setAttribute('aria-pressed', String(signup));
-    byId('choose-login').setAttribute('aria-pressed', String(!signup));
-    byId('account-title').textContent = signup ? 'Create your account' : 'Sign in to CyberRange';
-    byId('account-intro').hidden = signup;
-    byId('account-submit').textContent = signup ? 'Create account' : 'Sign in and continue';
+    byId('signup-title').hidden = !signup;
+    byId('login-title').hidden = signup;
+    byId('signup-switch').hidden = !signup;
+    byId('login-switch').hidden = signup;
+    byId('account-submit').textContent = signup ? 'Create account' : 'Sign in';
     fields.email.autocomplete = signup ? 'email' : 'username';
     byId('full-name-row').hidden = !signup;
     fields.full_name.disabled = !signup;
@@ -247,7 +272,7 @@
   function complete(alreadySubscribed = false) {
     checkoutToken = undefined;
     paymentAttempt = undefined;
-    byId('complete-title').textContent = alreadySubscribed ? 'Your subscription is active' : 'Payment confirmed';
+    if (alreadySubscribed) byId('complete-title').textContent = 'Your subscription is active';
     activeStep('complete');
   }
 
@@ -259,6 +284,7 @@
 
   function returnToSignIn(message, error = false) {
     checkoutToken = undefined;
+    checkoutBilling = undefined;
     paymentAttempt = undefined;
     standardQuote = undefined;
     quote = undefined;
@@ -277,8 +303,29 @@
 
   for (const action of ['signup', 'login']) byId('choose-' + action).addEventListener('click', () => {
     switchAccount(action);
+    byId('account-title').focus();
     if (initialQuote) feedback(accountStatus, '');
   });
+
+  async function submitAccount(action, body) {
+    try {
+      return await request(action, { body });
+    } catch (error) {
+      if (error.status !== 400 || error.code !== 'captcha') throw error;
+      let token;
+      try {
+        token = await window.crRecaptcha.execute();
+      } catch {
+        // The server still requires a valid challenge before accepting the request.
+      }
+      if (!token) throw new Error('Verification was unavailable. Please try again.');
+      return request(action, { body: { ...body, captcha_token: token } });
+    }
+  }
+
+  function statusSessionExpired(error) {
+    return error.status === 401 || (error.status === 404 && error.code === 'unknown');
+  }
 
   accountForm.addEventListener('submit', async event => {
     event.preventDefault();
@@ -300,6 +347,7 @@
       return;
     }
     const body = { email: fields.email.value.trim(), password: passwordValue };
+    let billing;
     if (action === 'signup') {
       body.full_name = fields.full_name.value.trim();
       if (!body.full_name) {
@@ -307,20 +355,29 @@
         fields.full_name.focus();
         return;
       }
-      body.country = fields.country.value;
-      if (body.country === 'IN' && !Object.hasOwn(indiaStates, fields.billing_state.value)) {
+      const countryCode = fields.country.value;
+      if (countryCode === 'IN' && !Object.hasOwn(indiaStates, fields.billing_state.value)) {
         updateBillingState();
         feedback(accountStatus, 'Select your billing state or union territory.', true);
         fields.billing_state.focus();
         return;
       }
-      if (!fields.billing_state.disabled) body.billing_state = fields.billing_state.value;
+      const state = fields.billing_state.disabled || !fields.billing_state.value
+        ? undefined : fields.billing_state.selectedOptions[0]?.text;
+      billing = quoteBilling(countryCode, state);
+      if (!billing) {
+        feedback(accountStatus, 'Select your billing country.', true);
+        fields.country.focus();
+        return;
+      }
+      body.country = billing.country;
+      if (billing.billing_state) body.billing_state = billing.billing_state;
       if (!fields.privacy_consent.checked) {
         feedback(accountStatus, 'Please review the Terms and Privacy Notice and confirm your consent.', true);
         fields.privacy_consent.focus();
         return;
       }
-      body.privacy_consent = true;
+      body.marketing_opt_in = false;
       const normalizedPhone = phone.signupValue();
       if (!normalizedPhone) return;
       // The billing API must validate this again before storing it.
@@ -330,13 +387,7 @@
     setAccountBusy(true);
     feedback(accountStatus, action === 'signup' ? 'Creating your account…' : 'Signing in…');
     try {
-      try {
-        body.captcha_token = await window.crRecaptcha.execute();
-        if (!body.captcha_token) throw new Error();
-      } catch {
-        throw new Error('Verification was unavailable. Please try again.');
-      }
-      const result = await request(action, { body });
+      const result = await submitAccount(action, body);
       if (action === 'login' && result.status === 'already_subscribed') {
         accountForm.reset();
         complete(true);
@@ -345,10 +396,26 @@
           throw new Error('Checkout could not start. Please try signing in.');
         }
         checkoutToken = result.checkout_token;
+        checkoutBilling = billing;
         accountForm.reset();
         fields.email.value = body.email;
+        let resumedStatus;
+        if (action === 'login') {
+          try {
+            resumedStatus = (await request('status', { token: checkoutToken })).status;
+          } catch (error) {
+            if (statusSessionExpired(error)) return returnToSignIn(expiredSession, true);
+            if (error.code === 'billing_disabled') return returnToSignIn(error.message, true);
+            throw error;
+          }
+          if (resumedStatus === 'active') return complete(true);
+        }
         activeStep('payment');
         await refreshQuote('');
+        if (resumedStatus === 'pending' && quote) {
+          checkPayment.hidden = false;
+          feedback(paymentStatus, 'If you already tried to pay, check your payment status before continuing.');
+        }
       }
     } catch (error) {
       if (action === 'login' && error.status === 401) {
@@ -388,6 +455,7 @@
     const busy = quoteBusy || paymentBusy || verifying;
     byId('coupon-fields').disabled = busy;
     byId('method-fields').disabled = busy;
+    checkPayment.disabled = quoteBusy || paymentBusy;
     pay.disabled = busy || !quote || quotedCode !== typedCode();
   }
 
@@ -410,22 +478,33 @@
       if (result.currency !== standardQuote.currency) throw new Error('Your billing region changed. Reload checkout and sign in again.');
       const promo = code && !result.code_error;
       if (promo && (!Number.isSafeInteger(result.offer_cycles) || result.offer_cycles < 1 ||
-          standardQuote.total <= result.total || !renewalMatches(result, standardQuote.total, result.currency))) {
+          standardQuote.total_minor <= result.total_minor || !displayAmount(result.renewal_total))) {
         throw new Error('Checkout could not verify the discount and renewal terms.');
       }
       if (!code) standardQuote = result;
       const format = amount => money(amount, result.currency);
-      byId('payment-base').textContent = format(result.taxable);
-      byId('payment-gst').textContent = format(result.gst);
-      byId('payment-gst-row').hidden = result.region !== 'IN';
-      byId('payment-total').textContent = format(result.total);
+      const tax = result.gst;
+      const splitGST = result.region === 'IN' && tax?.type === 'cgst_sgst' &&
+        [tax.cgst_minor, tax.sgst_minor].every(minorAmount) && tax.cgst_minor + tax.sgst_minor === result.tax_minor;
+      byId('payment-base').textContent = format(result.base_minor);
+      byId('payment-tax-label').textContent = tax?.type === 'igst' ? 'IGST' : 'GST';
+      byId('payment-gst').textContent = format(result.tax_minor);
+      byId('payment-gst-row').hidden = result.region !== 'IN' || splitGST;
+      byId('payment-cgst-row').hidden = !splitGST;
+      byId('payment-sgst-row').hidden = !splitGST;
+      if (splitGST) {
+        byId('payment-cgst').textContent = format(tax.cgst_minor);
+        byId('payment-sgst').textContent = format(tax.sgst_minor);
+      }
+      byId('payment-total-label').textContent = result.provisional ? 'Estimated total' : 'Amount due today';
+      byId('payment-total').textContent = result.total;
       byId('payment-summary').hidden = false;
       if (promo) {
         const period = result.offer_cycles === 1 ? 'the first month' : `the first ${result.offer_cycles} months`;
         byId('payment-renewal').textContent =
-          `${format(result.total)} per month for ${period}. Then ${format(standardQuote.total)} per month.`;
+          `${result.total} per month for ${period}. Then ${result.renewal_total} per month.`;
       } else {
-        byId('payment-renewal').textContent = `Renews monthly at ${format(result.total)}.`;
+        byId('payment-renewal').textContent = `Renews monthly at ${result.total}.`;
       }
       if (result.code_error) {
         feedback(paymentStatus, 'This code isn’t available for this payment method or region. Choose another method or clear the code and select Apply for the standard price.', true);
@@ -485,6 +564,8 @@
   }
 
   async function pollPayment(keepPolling = true) {
+    const awaitingPayment = verifying;
+    startConfirmation();
     checkPayment.hidden = true;
     resumeCheckout.hidden = true;
     feedback(paymentStatus, 'Payment processing. Checking for confirmation…');
@@ -501,12 +582,20 @@
           return feedback(paymentStatus, 'Payment was unsuccessful. You can try again.', true);
         }
       } catch (error) {
-        if (error.status === 401) return returnToSignIn(expiredSession, true);
+        if (statusSessionExpired(error)) return returnToSignIn(expiredSession, true);
+        if (error.code === 'billing_disabled') {
+          resumeCheckout.hidden = false;
+          return feedback(paymentStatus, error.message, true);
+        }
       }
       const remaining = deadline - Date.now();
       if (!keepPolling || remaining <= 0) break;
       await new Promise(resolve => setTimeout(resolve, Math.min(3000, remaining)));
     } while (Date.now() < deadline);
+    if (!awaitingPayment) {
+      verifying = false;
+      setPaymentControls();
+    }
     feedback(paymentStatus, 'Payment confirmation is still pending. Check the status or sign in again to resume checkout.');
     checkPayment.hidden = false;
     resumeCheckout.hidden = false;
@@ -520,8 +609,7 @@
       if (response?.razorpay_subscription_id === subscriptionId &&
           typeof response.razorpay_payment_id === 'string' && response.razorpay_payment_id &&
           typeof response.razorpay_signature === 'string' && response.razorpay_signature) {
-        const result = await request('verify', { body: {
-          checkout_token: checkoutToken,
+        const result = await request('verify', { token: checkoutToken, body: {
           razorpay_subscription_id: response.razorpay_subscription_id,
           razorpay_payment_id: response.razorpay_payment_id,
           razorpay_signature: response.razorpay_signature,
@@ -530,6 +618,10 @@
       }
     } catch (error) {
       if (error.status === 401) return returnToSignIn(expiredSession, true);
+      if (error.code === 'billing_disabled') {
+        resumeCheckout.hidden = false;
+        return feedback(paymentStatus, error.message, true);
+      }
     }
     await pollPayment();
   }
@@ -538,13 +630,16 @@
 
   async function createSubscription(method) {
     try {
-      return await request('subscribe', { body: {
-        checkout_token: checkoutToken,
+      return await request('subscribe', { token: checkoutToken, body: {
         code: quotedCode || undefined,
         payment_method: method,
       } });
     } catch (error) {
       if (error.status === 401) return returnToSignIn(expiredSession, true);
+      if (error.code === 'billing_disabled') {
+        quote = undefined;
+        throw error;
+      }
       if (error.status && error.status < 500) throw error;
       // A failed response can arrive after the server created the subscription.
       startConfirmation();
@@ -558,14 +653,17 @@
     setPaymentControls();
     feedback(paymentStatus, 'Opening payment…');
     try {
-      const Razorpay = await loadRazorpay();
       const method = selectedMethod();
       const sameTerms = paymentAttempt?.quote === quote && paymentAttempt.method === method;
       const result = sameTerms ? paymentAttempt.result : await createSubscription(method);
       if (!result) return;
-      if ((result.total_minor ?? result.total) !== quote.total || result.currency !== quote.currency ||
-          result.payment_method !== method || (quotedCode && (result.offer_cycles !== quote.offer_cycles ||
-            !renewalMatches(result, standardQuote.total, quote.currency)))) {
+      if (result.status === 'already_subscribed') return complete(true);
+      const changedOffer = quotedCode && (
+        (result.offer_cycles != null && result.offer_cycles !== quote.offer_cycles) ||
+        (result.renewal_total != null && result.renewal_total !== quote.renewal_total)
+      );
+      if (result.total_minor !== quote.total_minor || result.currency !== quote.currency ||
+          (result.payment_method != null && result.payment_method !== method) || changedOffer) {
         quote = undefined;
         paymentAttempt = undefined;
         throw new Error('Your total or payment method changed. Select Apply to review it before paying.');
@@ -574,7 +672,13 @@
           !/^rzp_(test|live)_[A-Za-z0-9]+$/.test(result.key_id || '')) {
         throw new Error('Checkout did not receive valid payment details.');
       }
+      if (quote.provisional && !result.key_id.startsWith('rzp_test_')) {
+        quote = undefined;
+        paymentAttempt = undefined;
+        throw new Error('Checkout could not confirm a final price. Select Apply to check your total again.');
+      }
       paymentAttempt = { quote, method, result };
+      const Razorpay = await loadRazorpay();
       const payment = new Razorpay({
         key: result.key_id,
         subscription_id: result.subscription_id,
@@ -606,15 +710,22 @@
       paymentBusy = false;
       if (error.status === 409) quote = undefined;
       setPaymentControls();
-      feedback(paymentStatus, error.status === 409 ? 'Your quote changed. Select Apply to review it before paying.' : error.message, true);
+      feedback(paymentStatus, error.code === 'plan_unavailable'
+        ? 'This plan is unavailable. Select Apply to check availability again.'
+        : error.status === 409 ? 'Your quote changed. Select Apply to review it before paying.' : error.message, true);
     }
   });
 
   setAccountBusy(true);
-  getQuote().then(result => {
+  initialBilling().then(billing => getQuote('', '', billing)).then(result => {
     if (!countriesByName.length || !phone) throw new Error('Country list unavailable.');
     initialQuote = result;
-    phone.setDefaultRegion(result.country);
+    const countryCode = Object.hasOwn(countries, result.country) ? result.country
+      : countriesByName.find(([, [name]]) => name === result.country)?.[0];
+    phone.setDefaultRegion(countryCode || (result.region === 'IN' ? 'IN' : undefined));
+    const estimate = byId('account-estimate');
+    estimate.textContent = `Estimated membership · ${result.total} per month`;
+    estimate.hidden = false;
     updateBillingState();
     switchAccount('signup');
     setAccountBusy(false);
