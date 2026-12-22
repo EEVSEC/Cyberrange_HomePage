@@ -28,6 +28,8 @@
   const pay = byId('pay');
   const paymentStatus = byId('payment-status');
   const checkPayment = byId('check-payment');
+  const resumeCheckout = byId('resume-checkout');
+  const expiredSession = 'Your checkout session expired. Sign in again to continue.';
   const methods = byId('payment-methods');
   const methodNames = { card: 'Credit or debit card', upi: 'UPI AutoPay' };
   const countries = window.crCheckoutCountries || {};
@@ -134,7 +136,7 @@
     element.dataset.error = String(error);
   }
 
-  async function request(path, { body, token } = {}) {
+  async function request(path, { body, token, timeout = 15000 } = {}) {
     let response;
     try {
       response = await fetch(new URL('/api/billing/' + path, arena), {
@@ -142,7 +144,7 @@
         credentials: 'omit',
         cache: 'no-store',
         redirect: 'error',
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(timeout),
         headers: {
           Accept: 'application/json',
           ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -155,7 +157,7 @@
     }
     if (!response.ok) {
       const messages = {
-        401: path === 'login' ? 'Incorrect email or password.' : 'Your checkout session expired. Sign in to continue.',
+        401: path === 'login' ? 'Incorrect email or password.' : expiredSession,
         409: 'The account or checkout details have changed.',
         429: 'Too many attempts. Wait a moment and try again.',
         503: 'Checkout is currently unavailable. Contact hi@eevsec.com for help.',
@@ -227,6 +229,9 @@
     const billingFields = byId('billing-fields');
     billingFields.hidden = !signup;
     billingFields.disabled = !signup;
+    byId('signup-consent').hidden = !signup;
+    fields.privacy_consent.disabled = !signup;
+    fields.privacy_consent.checked = false;
   }
 
   function activeStep(name) {
@@ -250,6 +255,24 @@
     byId('account-fields').disabled = busy;
     byId('choose-signup').disabled = busy;
     byId('choose-login').disabled = busy;
+  }
+
+  function returnToSignIn(message, error = false) {
+    checkoutToken = undefined;
+    paymentAttempt = undefined;
+    standardQuote = undefined;
+    quote = undefined;
+    quoteBusy = false;
+    paymentBusy = false;
+    verifying = false;
+    coupon.value = '';
+    methods.replaceChildren();
+    checkPayment.hidden = true;
+    resumeCheckout.hidden = true;
+    setPaymentControls();
+    switchAccount('login');
+    feedback(accountStatus, message, error);
+    activeStep('account');
   }
 
   for (const action of ['signup', 'login']) byId('choose-' + action).addEventListener('click', () => {
@@ -285,7 +308,19 @@
         return;
       }
       body.country = fields.country.value;
+      if (body.country === 'IN' && !Object.hasOwn(indiaStates, fields.billing_state.value)) {
+        updateBillingState();
+        feedback(accountStatus, 'Select your billing state or union territory.', true);
+        fields.billing_state.focus();
+        return;
+      }
       if (!fields.billing_state.disabled) body.billing_state = fields.billing_state.value;
+      if (!fields.privacy_consent.checked) {
+        feedback(accountStatus, 'Please review the Terms and Privacy Notice and confirm your consent.', true);
+        fields.privacy_consent.focus();
+        return;
+      }
+      body.privacy_consent = true;
       const normalizedPhone = phone.signupValue();
       if (!normalizedPhone) return;
       // The billing API must validate this again before storing it.
@@ -311,6 +346,7 @@
         }
         checkoutToken = result.checkout_token;
         accountForm.reset();
+        fields.email.value = body.email;
         activeStep('payment');
         await refreshQuote('');
       }
@@ -398,6 +434,7 @@
         feedback(paymentStatus, code !== typedCode() ? 'Select Apply to update your total.' : promo ? `${code} applied.` : '');
       }
     } catch (error) {
+      if (error.status === 401) return returnToSignIn(expiredSession, true);
       feedback(paymentStatus, error.message, true);
     } finally {
       quoteBusy = false;
@@ -441,12 +478,21 @@
     return razorpayScript;
   }
 
-  async function pollPayment() {
+  function startConfirmation() {
+    verifying = true;
+    paymentBusy = false;
+    setPaymentControls();
+  }
+
+  async function pollPayment(keepPolling = true) {
     checkPayment.hidden = true;
-    feedback(paymentStatus, 'Waiting for payment confirmation…');
-    for (let attempt = 0; attempt < 20; attempt++) {
+    resumeCheckout.hidden = true;
+    feedback(paymentStatus, 'Payment processing. Checking for confirmation…');
+    const deadline = Date.now() + 60000;
+    do {
       try {
-        const result = await request('status', { token: checkoutToken });
+        const timeout = Math.min(15000, Math.max(1, deadline - Date.now()));
+        const result = await request('status', { token: checkoutToken, timeout });
         if (result.status === 'active') return complete();
         if (result.status === 'failed') {
           verifying = false;
@@ -454,23 +500,26 @@
           setPaymentControls();
           return feedback(paymentStatus, 'Payment was unsuccessful. You can try again.', true);
         }
-      } catch {
-        // Give the verified webhook time to arrive, even if a request failed.
+      } catch (error) {
+        if (error.status === 401) return returnToSignIn(expiredSession, true);
       }
-      await new Promise(resolve => setTimeout(resolve, 3000));
-    }
-    feedback(paymentStatus, 'Payment confirmation is still pending. Check the status again before retrying a payment.');
+      const remaining = deadline - Date.now();
+      if (!keepPolling || remaining <= 0) break;
+      await new Promise(resolve => setTimeout(resolve, Math.min(3000, remaining)));
+    } while (Date.now() < deadline);
+    feedback(paymentStatus, 'Payment confirmation is still pending. Check the status or sign in again to resume checkout.');
     checkPayment.hidden = false;
+    resumeCheckout.hidden = false;
   }
 
   async function verifyPayment(response, subscriptionId) {
-    if (verifying) return;
-    verifying = true;
-    paymentBusy = false;
-    setPaymentControls();
+    if (verifying || !checkoutToken || paymentAttempt?.result.subscription_id !== subscriptionId) return;
+    startConfirmation();
     feedback(paymentStatus, 'Verifying payment…');
     try {
-      if (response.razorpay_subscription_id === subscriptionId) {
+      if (response?.razorpay_subscription_id === subscriptionId &&
+          typeof response.razorpay_payment_id === 'string' && response.razorpay_payment_id &&
+          typeof response.razorpay_signature === 'string' && response.razorpay_signature) {
         const result = await request('verify', { body: {
           checkout_token: checkoutToken,
           razorpay_subscription_id: response.razorpay_subscription_id,
@@ -479,12 +528,29 @@
         } });
         if (result.status === 'active') return complete();
       }
-    } catch {
-      // Only the backend can confirm access. Check its status after a failed response.
+    } catch (error) {
+      if (error.status === 401) return returnToSignIn(expiredSession, true);
     }
     await pollPayment();
   }
-  checkPayment.addEventListener('click', pollPayment);
+  checkPayment.addEventListener('click', () => pollPayment(false));
+  resumeCheckout.addEventListener('click', () => returnToSignIn('Sign in to resume checkout or check your subscription.'));
+
+  async function createSubscription(method) {
+    try {
+      return await request('subscribe', { body: {
+        checkout_token: checkoutToken,
+        code: quotedCode || undefined,
+        payment_method: method,
+      } });
+    } catch (error) {
+      if (error.status === 401) return returnToSignIn(expiredSession, true);
+      if (error.status && error.status < 500) throw error;
+      // A failed response can arrive after the server created the subscription.
+      startConfirmation();
+      await pollPayment();
+    }
+  }
 
   pay.addEventListener('click', async () => {
     if (pay.disabled) return;
@@ -495,11 +561,8 @@
       const Razorpay = await loadRazorpay();
       const method = selectedMethod();
       const sameTerms = paymentAttempt?.quote === quote && paymentAttempt.method === method;
-      const result = sameTerms ? paymentAttempt.result : await request('subscribe', { body: {
-        checkout_token: checkoutToken,
-        code: quotedCode || undefined,
-        payment_method: method,
-      } });
+      const result = sameTerms ? paymentAttempt.result : await createSubscription(method);
+      if (!result) return;
       if ((result.total_minor ?? result.total) !== quote.total || result.currency !== quote.currency ||
           result.payment_method !== method || (quotedCode && (result.offer_cycles !== quote.offer_cycles ||
             !renewalMatches(result, standardQuote.total, quote.currency)))) {

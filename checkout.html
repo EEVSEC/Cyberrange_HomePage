@@ -12,14 +12,14 @@
   <link rel="stylesheet" href="css/tokens.css?v=110">
   <link rel="stylesheet" href="css/styles.css?v=170">
   <link rel="stylesheet" href="css/brand.css?v=55">
-  <link rel="stylesheet" href="css/checkout.css?v=14">
+  <link rel="stylesheet" href="css/checkout.css?v=15">
   <script src="js/recaptcha.js?v=3" defer></script>
   <script src="js/silk.js?v=1" defer></script>
   <script src="js/checkout-countries.js?v=1" defer></script>
   <script src="js/libphonenumber-max-1.13.17.js" integrity="sha384-CHTtNE9dSqnKY+lCCt5T9PDv1caVzixhhYv2YNyXFpWQIgAFhIokqkDCStCk5pHy" defer></script>
   <script src="js/checkout-phone-examples.js?v=1" defer></script>
   <script src="js/checkout-phone.js?v=1" defer></script>
-  <script src="js/checkout.js?v=14" defer></script>
+  <script src="js/checkout.js?v=15" defer></script>
 </head>
 <body class="cr-checkout" data-checkout-enabled="false">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -123,12 +123,16 @@
                 <select name="billing_state" id="billing-state" autocomplete="address-level1" disabled></select>
               </label>
             </fieldset>
+            <p id="account-policy" class="checkout-policy">Read the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Notice</a>.</p>
+            <label id="signup-consent" class="checkout-consent">
+              <input type="checkbox" name="privacy_consent" aria-describedby="account-policy" required>
+              I agree to the Terms and consent to EEVSEC using my account and billing details to provide my subscription.
+            </label>
             <button type="submit" id="account-submit" class="btn btn--primary checkout-primary">Create account</button>
           </fieldset>
         </form>
         <p id="account-status" class="checkout-feedback" role="status" tabindex="-1">Checking checkout availability…</p>
         <a id="request-access" class="checkout-link" href="./#join" hidden>Request access</a>
-        <p class="checkout-policy"><a href="terms.html">Terms</a> · <a href="privacy.html">Privacy Policy</a></p>
       </section>
 
       <section id="payment-step" class="checkout-panel" aria-labelledby="payment-title" hidden>
@@ -156,6 +160,7 @@
         <p id="payment-status" class="checkout-feedback" role="status"></p>
         <button type="button" id="pay" class="btn btn--primary checkout-primary" disabled>Continue to Razorpay</button>
         <button type="button" id="check-payment" class="btn btn--ghost checkout-primary" hidden>Check payment status</button>
+        <button type="button" id="resume-checkout" class="btn btn--ghost checkout-primary" hidden>Sign in again</button>
         <p class="checkout-policy"><a href="terms.html">Terms</a> <span aria-hidden="true">·</span> <a href="returns.html">Refund Policy</a></p>
       </section>
 

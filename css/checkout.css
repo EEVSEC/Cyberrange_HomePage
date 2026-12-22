@@ -114,7 +114,7 @@
     align-items: end;
   }
 }
-.checkout-panel input:not([type="radio"]), .checkout-panel select {
+.checkout-panel input:not([type="radio"], [type="checkbox"]), .checkout-panel select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -207,6 +207,19 @@
 .checkout-feedback[data-error="true"] { color: var(--destructive); }
 .checkout-feedback[data-error="true"]:focus { outline: 2px solid var(--navy); outline-offset: 3px; }
 .checkout-policy, .checkout-help { margin-top: 16px; font-size: var(--text-sm); }
+.checkout-panel .checkout-consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  font-size: var(--text-sm);
+}
+.checkout-consent input {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--navy);
+}
 .checkout-help { text-align: center; }
 .checkout-coupon { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 #method-fields { margin-top: 20px; }
