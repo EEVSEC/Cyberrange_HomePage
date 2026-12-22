@@ -18,6 +18,9 @@ exclude:
   - deployment-notes.md
   - release/
   - wikipedia-draft.md
+  - TODO-LATER.md
+  - design.md
+  - AGENTS.md
   - visit-collector-setup.md
   - compliance/
   # Dead / non-deployable code (static site has no Node backend)

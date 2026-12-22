@@ -974,6 +974,21 @@ still   pull line 2 up to even out the optical spacing */
   line-height: 1.35;
   color: var(--ink-2);
 }
+/* desktop: keep these section intros on one line. --fit is the sentence's width in em (+1 spare),
+   so the font only shrinks when the row is narrower than the text. Edit the copy → re-measure --fit. */
+@media (min-width: 941px) {
+  #how .shead, #modes .shead, #doctrine .shead, #who .shead, .coach__head { max-width: none; container-type: inline-size; }
+  #how .shead p, #modes .shead p, #doctrine .shead p, #who .shead p, .coach__head p {
+    --fit-max: var(--text-md);
+    max-width: none; white-space: nowrap;
+    font-size: min(var(--fit-max), calc(100cqi / var(--fit)));
+  }
+  #how .shead p      { --fit: 49; --fit-max: clamp(1.15rem, 1.55vw, 1.34rem); }
+  #modes .shead p    { --fit: 43; }
+  .coach__head p     { --fit: 42; }
+  #doctrine .shead p { --fit: 56; }
+  #who .shead p      { --fit: 43; }
+}
 
 .hiw {
   display: grid;
@@ -1779,6 +1794,15 @@ still   pull line 2 up to even out the optical spacing */
   display: grid; gap: 1px; background: var(--line);
   border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden;
 }
+#modes .modecard-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 1280px, 140svh); margin: clamp(14px, 1.6vw, 20px) auto 0;
+  padding: 0; list-style: none;
+}
+#modes .modecard { display: block; padding: 14px clamp(14px, 1.4vw, 18px); }
+#modes .modecard h3 { margin: 0 0 6px; line-height: 1.1; }
+#modes .modecard p { margin: 0; font-size: 0.9rem; line-height: 1.45; }
+@media (max-width: 880px){ #modes .modecard-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .modecard {
   background: var(--bg-1); padding: clamp(18px, 2vw, 26px);
   display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: baseline;
@@ -1924,7 +1948,7 @@ img.scen__ic { filter: none; }
   color: var(--ink); letter-spacing: -0.015em; line-height: 1.2;
 }
 
-/* ── CTA + waitlist ────────────────────────────────────────── */
+/* ── CTA ────────────────────────────────────────────────── */
 .cta {
   position: relative; overflow: hidden; isolation: isolate;
   text-align: center;
@@ -1952,6 +1976,11 @@ img.scen__ic { filter: none; }
 .cta p {
   position: relative; color: var(--ink-2); font-size: var(--text-md);
   line-height: 1.5; max-width: 48ch; margin: 0 auto clamp(28px, 3vw, 44px);
+}
+
+.cta__buy {
+  position: relative; z-index: 2; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 12px;
 }
 
 .wait {
@@ -2036,11 +2065,6 @@ img.scen__ic { filter: none; }
 .wait__success strong { color: var(--violet); font-weight: 700; }
 @keyframes waitRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-#confettiCanvas {
-  position: fixed; inset: 0; width: 100%; height: 100%;
-  pointer-events: none; z-index: 200; display: none;
-}
-
 /* three feature columns — theme-adaptive (icons use the accent, text uses ink tokens) */
 .cta__feats {
   position: relative; z-index: 2; display: grid;
@@ -2065,10 +2089,6 @@ img.scen__ic { filter: none; }
   font-size: var(--text-sm); color: var(--ink-3); margin: -2px 0 0; line-height: 1.4;
 }
 
-@media (max-width: 620px){
-  .wait { flex-direction: column; }
-  .wait .btn--primary { justify-content: center; }
-}
 @media (max-width: 560px){
   .cta__feats { grid-template-columns: 1fr; gap: 30px; max-width: 300px; }
   .cta__feat { padding: 0; }

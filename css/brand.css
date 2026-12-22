@@ -70,7 +70,7 @@ html:not(.intro-done) .brand { opacity: 1; }
 /* ── 2 · type: one face, calm headings, uppercase small caps for labels ── */
 .hero__title, .hero__lead, .shead h2, .cta h2, .page__head h1, .legal__head h1,
 .article__head h1, .coach__copy h2, .gap2__intro h2, .contact__h2, .dmap__title,
-.forx-final__h, .dlayer__title, .abt-hero__title, .abt-head h2, .wait__success h3 {
+.forx-final__h, .dlayer__title, .abt-hero__title, .abt-head h2 {
   font-family: var(--display); letter-spacing: -0.02em;
 }
 .scen__card h3, .modecard h3, .who__cell h3, .why__cell h3, .dtri__title, .diff__t,
@@ -115,6 +115,121 @@ html:not(.intro-done) .brand { opacity: 1; }
 .btn[data-state="loading"]::after { border-color: var(--white); border-top-color: transparent; }
 .btn:disabled { opacity: .45; }
 
+/* ── New Year Sale ── */
+.promo-pending [data-promo], .promo-pending #individual-price { visibility: hidden; }
+.promo-banner, .promo-offer {
+  --champagne: #ffe1a9;
+  position: relative; isolation: isolate; overflow: hidden;
+  color: #f8faff; background: #091730;
+}
+.promo-title { color: var(--champagne); letter-spacing: -.025em; white-space: nowrap; }
+.promo-title em { color: inherit; }
+.promo-banner code, .promo-offer code {
+  font: 400 .82em/1.2 var(--font-code); letter-spacing: .08em; color: var(--champagne);
+}
+.promo-banner {
+  z-index: 51; width: 100%; min-height: clamp(35px, 2.6vw, 39px);
+  display: grid; grid-template-columns: 1fr auto auto 1fr; align-items: center;
+  column-gap: clamp(14px, 1.5vw, 28px);
+  font-size: clamp(16px, 1.25vw, 19px); line-height: 1.2;
+  background: linear-gradient(105deg, #213e65, #0c1d3c 27%, #07142c 53%, #102445 76%, #25476a);
+  box-shadow: inset 0 -1px #ebcf9866;
+}
+/* Keep the fireworks in the margins even when the offer changes width. */
+.promo-banner::before, .promo-banner::after {
+  content: ""; align-self: stretch;
+  background: url("../media/new-year.svg") 30% center / clamp(235px, 26vw, 490px) auto no-repeat;
+  mask-image: linear-gradient(90deg, black 72%, transparent);
+  animation: new-year-light 2.2s ease-out 2;
+}
+.promo-banner::after { transform: rotate(180deg); animation-delay: .35s; }
+@keyframes new-year-light {
+  0%, 100% { opacity: 1; }
+  42% { opacity: .56; }
+}
+.promo-banner__intro, .promo-banner__details, .promo-banner__action {
+  display: inline-flex; align-items: center; white-space: nowrap;
+}
+.promo-banner .promo-title { font-size: 1.43em; }
+.promo-banner__intro::after {
+  content: ""; order: 1; width: 5px; height: 5px; transform: rotate(45deg);
+  margin-inline: 1.05em; background: var(--champagne);
+}
+.promo-banner__saving { order: 2; }
+.promo-banner__details { gap: 1.5em; color: #d8e2f4; }
+.promo-banner code { margin-left: .22em; }
+.promo-banner__action {
+  gap: .5em; font-size: .94em; color: var(--champagne);
+  border-bottom: 1px solid #ffe1a980; padding-block: 1px;
+}
+.promo-banner__action svg { transition: transform .25s var(--ease-out); }
+.promo-banner:hover .promo-banner__action { border-color: currentColor; }
+.promo-banner:hover .promo-banner__action svg { transform: translateX(3px); }
+.promo-banner:focus-visible, .promo-offer__copy:focus-visible { outline: 2px solid var(--champagne); }
+.promo-banner:focus-visible { outline-offset: -3px; }
+.promo-offer {
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 5px; margin-block: 4px 16px; padding: 9px clamp(12px, 1.6vw, 24px);
+  min-height: clamp(118px, 10vw, 143px); border-radius: 10px;
+  background: linear-gradient(106deg, #07142c, #10264a 64%, #26496e);
+  box-shadow: inset 0 0 0 1px #edcf9670;
+  font-size: clamp(16px, 1.25vw, 19px); line-height: 1.15;
+  scroll-margin-top: 95px;
+}
+.promo-offer::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: min(65%, 100% - 130px);
+  background: url("../media/new-year.svg") right -55px top / auto 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black min(110px, 80%));
+}
+.promo-offer .promo-title { font-size: 1.32em; }
+.promo-offer__price { color: #d8e2f4; }
+.promo-offer__price strong { font: 400 2.2em/1 var(--display); color: white; }
+.promo-offer__details, .promo-offer__copy {
+  display: flex; align-items: center; gap: .7em; white-space: nowrap;
+}
+.promo-offer__copy {
+  position: relative; padding: 6px 9px; border: 1px solid #ffe1a970; border-radius: 5px;
+  background: #091730cc; color: var(--champagne); gap: .45em;
+}
+.promo-offer__copy:hover { background: #253b59; }
+.promo-offer__copy code { user-select: text; }
+.promo-offer__copy [role="status"]:not(:empty) {
+  position: absolute; inset: 0; display: grid; place-items: center; background: #182e50; border-radius: inherit;
+}
+@media (max-width: 1000px) {
+  .promo-offer::before { background-position: right -112px top -15px; background-size: auto 93%; }
+}
+@media (max-width: 720px) {
+  .promo-banner {
+    grid-template-columns: 1fr auto 1fr; grid-template-rows: 1fr 1fr;
+    min-height: 53px; column-gap: 6px; font-size: 15px;
+  }
+  .promo-banner__intro, .promo-banner__details { grid-column: 2; justify-self: center; }
+  .promo-banner__intro { align-self: end; }
+  .promo-banner__details { align-self: start; }
+  .promo-banner::before { grid-area: 1 / 1 / 3 / 2; }
+  .promo-banner::after { grid-area: 1 / 3 / 3 / 4; }
+  .promo-banner::before, .promo-banner::after { background-size: 195px auto; background-position: 28% 50%; }
+  .promo-banner__details { gap: 1.1em; }
+}
+@media (max-width: 700px) and (min-width: 470px) {
+  .promo-offer::before { background-position: right -55px center; background-size: auto 100%; }
+}
+@media (max-width: 470px) {
+  .promo-banner__product { display: none; }
+  .promo-banner__intro::after { margin-inline: .8em; }
+  .promo-banner .promo-title { font-size: 1.45em; }
+}
+@media (max-width: 410px) {
+  .promo-banner { min-height: 73px; row-gap: 5px; font-size: clamp(14px, 4.2vw, 16px); }
+  .promo-offer { min-height: 138px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-banner::before, .promo-banner::after { animation: none; }
+  .promo-banner__action svg { transition: none; }
+  .promo-banner:hover .promo-banner__action svg { transform: none; }
+}
+
 /* ── 4 · EEVSEC header ── */
 .brand-header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 50; background: transparent;
@@ -130,6 +245,7 @@ html:not(.intro-done) .brand { opacity: 1; }
   display: flex; align-items: center; gap: 32px;
 }
 .brand-signature { display: inline-flex; align-items: center; gap: 11px; min-width: 0; color: #000; }
+.brand-header-inner > .brand-signature { margin-inline-start: calc(-1 * clamp(6px, 1.2vw, 20px)); }
 .brand-signature__icon { flex: none; width: 38px; height: 38px; background: #000; border-radius: 7px; object-fit: contain; }
 .brand-signature__name { font-family: "Times New Roman", Times, serif; font-size: 30px; line-height: 1; }
 .brand-signature__separator { font-size: 25px; line-height: 1; color: var(--muted); }
@@ -157,16 +273,16 @@ html:not(.intro-done) .brand { opacity: 1; }
 .menu-lines { width: 15px; display: grid; gap: 4px; }
 .menu-lines i { display: block; height: 1px; background: currentColor; }
 
-/* slide-in panel */
+/* Keep the open menu above the cookie notice. */
 .menu-scrim {
-  position: fixed; inset: 0; z-index: 60; background: rgb(27 53 87 / 28%);
+  position: fixed; inset: 0; z-index: 160; background: rgb(27 53 87 / 28%);
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   opacity: 0; transition: opacity .35s var(--ease-out);
 }
 .menu-scrim[hidden] { display: none; }
 .menu-scrim.is-open { opacity: 1; }
 .brand-menu {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 70;
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 170;
   width: min(520px, 100%); padding: 38px 42px 32px; overflow-y: auto;
   display: flex; flex-direction: column; background: var(--white); color: var(--ink);
   transform: translateX(100%); visibility: hidden;
@@ -345,7 +461,7 @@ html.menu-open .snt-fab { opacity: 0; pointer-events: none; }
 }
 @media (min-width: 941px) {
   .coach__grid {
-    grid-template-areas: "head ." "feats panel" ". note";
+    grid-template-areas: "head head" "feats panel" ". note";
     grid-template-rows: auto auto auto;
     align-items: stretch;
     row-gap: 0;
@@ -469,28 +585,21 @@ html.menu-open .snt-fab { opacity: 0; pointer-events: none; }
 }
 .contrast__no s { text-decoration-color: var(--navy); }
 
-/* ── 13 · call to action + waitlist form ── */
+/* ── 13 · call to action ── */
 .cta::before { background: radial-gradient(55% 42% at 50% 48%, rgb(27 53 87 / 6%) 0%, transparent 72%); }
 .cta h2 { font-size: var(--text-xxl); line-height: 1.06; }
 .cta p { color: var(--muted); }
 .cta__eyebrow { color: var(--navy); }
 .cta__eyebrow::before { background: var(--navy); }
-.wait__label { font-family: var(--sans); font-size: var(--text-xs); letter-spacing: 0.12em; color: var(--muted); }
-.wait__input, .wait__select, .cform__input {
+.cform__input {
   font-family: var(--sans); font-size: var(--text-base); letter-spacing: 0; color: var(--ink);
   background: var(--white); border: 1px solid var(--input); border-radius: var(--r-md); padding: 13px 16px;
 }
-.wait__input::placeholder, .cform__input::placeholder { color: #7b8794; }
-.wait__input:focus, .wait__select:focus, .cform__input:focus-visible {
+.cform__input::placeholder { color: #7b8794; }
+.cform__input:focus-visible {
   outline: none; border-color: var(--navy);
   box-shadow: 0 0 0 3px rgb(27 53 87 / 14%);
 }
-.wait__err, .wait__msg { font-family: var(--sans); font-size: var(--text-xs); letter-spacing: 0; }
-.wait__msg.ok { color: var(--navy); }
-.wait__submit:hover { box-shadow: none; }
-.wait__check { color: var(--white); background: var(--navy); box-shadow: none; }
-.wait__success h3 { font-size: var(--text-xl); }
-.wait__success strong { color: var(--navy); }
 .cta__feat + .cta__feat::before { background: var(--line); }
 .cta__feat h3 { font-family: var(--sans); font-size: 0.85rem; letter-spacing: 0.14em; color: var(--ink); }
 .cta__feat p { color: var(--muted); }
